@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { SITE_AUTH } from './e2e/helpers';
 
 const PORT = 3457;
 const preload = path.resolve('e2e/harness/preload.mjs');
@@ -27,7 +28,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     ...devices['Desktop Chrome'],
     viewport: { width: 1360, height: 900 },
-    httpCredentials: { username: 'e2e', password: 'e2e-site', send: 'always' },
+    extraHTTPHeaders: { authorization: SITE_AUTH },
   },
   webServer: [
     {

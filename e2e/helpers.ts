@@ -20,10 +20,13 @@ export function newAddress(): string {
   return `203.0.113.${lastAddress}`;
 }
 
+// The site password, sent on every request: the site has its own login page, so browsers are never challenged
+export const SITE_AUTH = `Basic ${btoa('e2e:e2e-site')}`;
+
 export function newContext(browser: Browser, options: Parameters<Browser['newContext']>[0] = {}): Promise<BrowserContext> {
   return browser.newContext({
     viewport: { width: 1360, height: 900 },
-    extraHTTPHeaders: { 'x-forwarded-for': newAddress() },
+    extraHTTPHeaders: { authorization: SITE_AUTH, 'x-forwarded-for': newAddress() },
     ...options,
   });
 }

@@ -10,11 +10,37 @@ test('asks for the site password before showing anything', async ({ baseURL }) =
   for (const path of ['/', '/scan', '/admin/login', '/api/parts']) {
     const res = await visit(baseURL, path, '2001:db8:a::1');
     expect(res.status).toBe(401);
-    expect(res.headers.get('www-authenticate')).toContain('Basic');
+    // Its own login page, not the browser's username + password box
+    expect(res.headers.get('www-authenticate')).toBeNull();
+    expect(await res.text()).toContain('This demo is password-protected');
   }
   const wrong = await visit(baseURL, '/', '2001:db8:a::1', 'nope');
   expect(wrong.status).toBe(401);
   expect((await visit(baseURL, '/', '2001:db8:a::1', 'e2e-site')).status).toBe(200);
+});
+
+test('the login page sets a session cookie that opens the site', async ({ baseURL }) => {
+  const from = '2001:db8:d::1';
+  const login = (password: string, next: string) => fetch(`${baseURL}/site-login`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'x-forwarded-for': from },
+    body: new URLSearchParams({ password, next }),
+  });
+  const wrong = await login('nope', '/scan');
+  expect(wrong.status).toBe(401);
+  expect(await wrong.text()).toContain('Wrong password');
+
+  const right = await login('e2e-site', '/scan');
+  expect(right.status).toBe(303);
+  expect(new URL(right.headers.get('location')!, baseURL).pathname).toBe('/scan');
+  const cookie = right.headers.get('set-cookie')!.split(';')[0];
+  const withCookie = (c: string) => fetch(`${baseURL}/scan`, { headers: { 'x-forwarded-for': from, cookie: c } });
+  expect((await withCookie(cookie)).status).toBe(200);
+  expect((await withCookie('site_session=forged')).status).toBe(401);
+
+  // The form only sends visitors back into this site
+  expect(new URL((await login('e2e-site', '//evil.example')).headers.get('location')!, baseURL).host).toBe(new URL(baseURL!).host);
 });
 
 test('locks a network out for a day after 4 wrong passwords, even with the right one', async ({ baseURL }) => {
